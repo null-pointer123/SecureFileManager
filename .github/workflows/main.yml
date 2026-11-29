@@ -1,0 +1,99 @@
+
+name: local-ci-cd
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: '8.0.x'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore SecureFileManager.sln
+
+      - name: Build
+        run: dotnet build SecureFileManager.sln --configuration Release --no-restore
+
+      - name: Publish application
+        run: dotnet publish SecureFileManager/SecureFileManager.csproj --configuration Release --no-build --output artifacts/publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: securefilemanager-publish
+          path: artifacts/publish/
+          retention-days: 7
+
+  test:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore SecureFileManager.sln
+
+      - name: Run automated tests
+        run: dotnet test SecureFileManager.Tests/SecureFileManager.Tests.csproj --configuration Release --logger "trx;LogFileName=tests.trx"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: SecureFileManager.Tests/TestResults/*.trx
+          if-no-files-found: warn
+          retention-days: 7
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Semgrep
+        run: python -m pip install semgrep
+
+      - name: Run Semgrep SAST
+        run: semgrep scan --config p/security-audit --error
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [build, test, sast]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t securefilemanager:local .
+
+      - name: Check Docker image
+        run: docker image inspect securefilemanager:local
+
+      - name: Export Docker image
+        run: docker save securefilemanager:local -o securefilemanager-image.tar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: securefilemanager-docker-image
+          path: securefilemanager-image.tar
+          retention-days: 7

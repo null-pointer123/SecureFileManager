@@ -1,0 +1,13 @@
+﻿**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+**/TestResults/
+Отчет_Семестровое_задание_2_CICD.docx
+README.md
