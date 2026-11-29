@@ -68,8 +68,10 @@ jobs:
       - name: Restore
         run: dotnet restore SecureFileManager.sln
 
+
       - name: Run automated tests
-        run: dotnet test SecureFileManager.Tests/SecureFileManager.Tests.csproj --configuration Release --logger "trx;LogFileName=tests.trx"
+        run: dotnet test SecureFileManager.Tests/SecureFileManager.Tests.csproj --configuration Release --logger "junit;LogFilePath=TestResults/tests.xml"
+
 
       - uses: actions/upload-artifact@v4
         if: always()
